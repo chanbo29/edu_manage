@@ -6,6 +6,8 @@ import {
     GraduationCap,
     Info,
     Loader2,
+    Search,
+    X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -17,10 +19,28 @@ import type { LessonChange } from '@/components/edu/lesson-changes-dialog';
 import { PageHeader } from '@/components/edu/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { postJson } from '@/lib/http';
 import { cn } from '@/lib/utils';
 import type { Option } from '@/types/edu';
+
+/** "Meas Rachana" → "MR" */
+function initials(name: string) {
+    const parts = name.trim().split(/\s+/);
+
+    return (
+        (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')
+    ).toUpperCase();
+}
+
+const avatarTone = [
+    'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
+    'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
+    'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
+    'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
+    'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300',
+];
 
 type Status = 'present' | 'excused' | 'absent' | 'late';
 
@@ -93,6 +113,14 @@ const cellTone: Record<Status, string> = {
     late: 'bg-sky-100 text-sky-700 dark:bg-sky-500/25 dark:text-sky-200',
 };
 
+/** Solid-filled versions for the mobile P/E/U/L chip buttons. */
+const chipActive: Record<Status, string> = {
+    present: 'border-emerald-600 bg-emerald-600 text-white dark:bg-emerald-500 dark:border-emerald-500',
+    excused: 'border-amber-500 bg-amber-500 text-white dark:bg-amber-500 dark:border-amber-500',
+    absent: 'border-rose-600 bg-rose-600 text-white dark:bg-rose-500 dark:border-rose-500',
+    late: 'border-sky-600 bg-sky-600 text-white dark:bg-sky-500 dark:border-sky-500',
+};
+
 const MONTHS = [
     'Jan',
     'Feb',
@@ -153,6 +181,7 @@ export default function AttendanceSheet({
         date: string;
     } | null>(null);
     const [mobileSessionKey, setMobileSessionKey] = useState('');
+    const [mobileSearch, setMobileSearch] = useState('');
     const openChanges = (
         p: { type: 'holiday' | 'makeup'; date: string } | null = null,
     ) => {
@@ -380,6 +409,16 @@ export default function AttendanceSheet({
     }, [sessions, today]);
     const mobileSession =
         sessions.find((s) => s.key === mobileSessionKey) ?? null;
+    const mobileStudents = useMemo(() => {
+        const q = mobileSearch.trim().toLowerCase();
+        if (!q) return students;
+
+        return students.filter(
+            (s) =>
+                s.name.toLowerCase().includes(q) ||
+                s.student_code.toLowerCase().includes(q),
+        );
+    }, [students, mobileSearch]);
 
     // Warn before leaving while saving.
     useEffect(() => {
@@ -587,7 +626,7 @@ export default function AttendanceSheet({
                         <>
                             {/* Mobile: pick one session, tap through students */}
                             <div className="sm:hidden">
-                                <div className="border-b p-3">
+                                <div className="flex flex-col gap-2 border-b bg-muted/40 p-3">
                                     <NativeSelect
                                         value={mobileSessionKey}
                                         onChange={(e) =>
@@ -595,6 +634,7 @@ export default function AttendanceSheet({
                                                 e.target.value,
                                             )
                                         }
+                                        className="font-medium"
                                     >
                                         {sessions.map((s) => (
                                             <option key={s.key} value={s.key}>
@@ -611,6 +651,31 @@ export default function AttendanceSheet({
                                             </option>
                                         ))}
                                     </NativeSelect>
+                                    <div className="relative">
+                                        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                        <Input
+                                            value={mobileSearch}
+                                            onChange={(e) =>
+                                                setMobileSearch(
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Search name or ID…"
+                                            className="pl-9"
+                                        />
+                                        {mobileSearch && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setMobileSearch('')
+                                                }
+                                                aria-label="Clear search"
+                                                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                                            >
+                                                <X className="size-4" />
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
                                 {mobileSession?.holiday && (
                                     <p className="flex items-center gap-2 border-b bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-300">
@@ -624,8 +689,13 @@ export default function AttendanceSheet({
                                         session hasn't happened yet.
                                     </p>
                                 )}
+                                {mobileStudents.length === 0 && (
+                                    <p className="py-10 text-center text-sm text-muted-foreground">
+                                        No student matches “{mobileSearch}”.
+                                    </p>
+                                )}
                                 <ul className="divide-y">
-                                    {students.map((st) => {
+                                    {mobileStudents.map((st, i) => {
                                         if (!mobileSession) return null;
                                         const status =
                                             marks[st.enrollment_id]?.[
@@ -638,12 +708,24 @@ export default function AttendanceSheet({
                                             !canEdit ||
                                             mobileSession.future ||
                                             mobileSession.holiday;
+                                        const tone =
+                                            avatarTone[
+                                                i % avatarTone.length
+                                            ];
 
                                         return (
                                             <li
                                                 key={st.enrollment_id}
                                                 className="flex items-center gap-3 px-4 py-3"
                                             >
+                                                <div
+                                                    className={cn(
+                                                        'flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-bold',
+                                                        tone,
+                                                    )}
+                                                >
+                                                    {initials(st.name)}
+                                                </div>
                                                 <div className="min-w-0 flex-1">
                                                     <p className="truncate text-sm font-semibold uppercase">
                                                         {st.name}
@@ -654,34 +736,54 @@ export default function AttendanceSheet({
                                                         {t.score.toFixed(2)}
                                                     </p>
                                                 </div>
-                                                <button
-                                                    type="button"
-                                                    disabled={disabled}
-                                                    onClick={() =>
-                                                        setCell(
-                                                            st.enrollment_id,
-                                                            mobileSession,
-                                                            NEXT[
-                                                                status ?? ''
-                                                            ],
-                                                        )
-                                                    }
-                                                    aria-label={`${st.name}: ${status ?? 'empty'}`}
-                                                    className={cn(
-                                                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border text-base font-bold transition-colors',
-                                                        !disabled &&
-                                                            'active:bg-primary/10',
-                                                        disabled &&
-                                                            'cursor-default opacity-60',
-                                                        status
-                                                            ? cellTone[status]
-                                                            : 'text-muted-foreground',
-                                                    )}
-                                                >
-                                                    {status
-                                                        ? CODE[status]
-                                                        : '–'}
-                                                </button>
+                                                <div className="flex shrink-0 items-center gap-1">
+                                                    {(
+                                                        [
+                                                            'present',
+                                                            'excused',
+                                                            'absent',
+                                                            'late',
+                                                        ] as Status[]
+                                                    ).map((opt) => {
+                                                        const active =
+                                                            status === opt;
+
+                                                        return (
+                                                            <button
+                                                                key={opt}
+                                                                type="button"
+                                                                disabled={
+                                                                    disabled
+                                                                }
+                                                                onClick={() =>
+                                                                    setCell(
+                                                                        st.enrollment_id,
+                                                                        mobileSession,
+                                                                        active
+                                                                            ? null
+                                                                            : opt,
+                                                                    )
+                                                                }
+                                                                aria-pressed={
+                                                                    active
+                                                                }
+                                                                aria-label={`${st.name}: mark ${opt}`}
+                                                                className={cn(
+                                                                    'flex size-8 items-center justify-center rounded-md border text-xs font-bold transition-colors',
+                                                                    disabled &&
+                                                                        'cursor-default opacity-50',
+                                                                    active
+                                                                        ? chipActive[
+                                                                              opt
+                                                                          ]
+                                                                        : 'bg-card text-muted-foreground active:bg-accent',
+                                                                )}
+                                                            >
+                                                                {CODE[opt]}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
                                             </li>
                                         );
                                     })}
