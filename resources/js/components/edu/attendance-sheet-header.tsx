@@ -52,21 +52,21 @@ function Cell({
  */
 export function AttendanceSheetHeader({ header }: { header: SheetHeader }) {
     return (
-        <div className="border-b bg-card px-4 pt-5 pb-4 font-serif text-[13px] text-foreground">
+        <div className="border-b bg-card px-3 pt-4 pb-4 font-serif text-[13px] text-foreground sm:px-4 sm:pt-5">
             {/* Crest + title */}
-            <div className="relative mb-4 flex min-h-20 items-center justify-center">
-                <div className="absolute top-0 left-0 flex flex-col items-center">
+            <div className="relative mb-4 flex min-h-16 flex-col items-center gap-2 sm:min-h-20 sm:flex-row sm:justify-center">
+                <div className="flex flex-row items-center gap-1.5 sm:absolute sm:top-0 sm:left-0 sm:flex-col">
                     <img
                         src="/images/wu-crest.webp"
                         alt="Western University"
-                        className="h-16 w-auto"
+                        className="h-10 w-auto sm:h-16"
                     />
-                    <span className="mt-0.5 font-sans text-[8px] font-bold tracking-wide text-[#2b2a8a] uppercase dark:text-indigo-300">
+                    <span className="font-sans text-[8px] font-bold tracking-wide text-[#2b2a8a] uppercase dark:text-indigo-300 sm:mt-0.5">
                         Western University
                     </span>
                 </div>
                 <div className="text-center">
-                    <h2 className="text-2xl font-bold tracking-tight md:text-[1.7rem]">
+                    <h2 className="text-lg leading-tight font-bold tracking-tight sm:text-2xl md:text-[1.7rem]">
                         Students' Attendance Sheet
                     </h2>
                     <p className="font-bold">
@@ -79,13 +79,13 @@ export function AttendanceSheetHeader({ header }: { header: SheetHeader }) {
             <div className="grid overflow-hidden border border-foreground/70 lg:grid-cols-[1.15fr_1fr]">
                 {/* Left: faculty / major / term */}
                 <div className="flex flex-col border-b border-foreground/70 lg:border-r lg:border-b-0">
-                    <p className="border-b border-foreground/30 px-3 py-1.5 text-[15px] font-bold text-[#2b2a8a] dark:text-indigo-300">
+                    <p className="border-b border-foreground/30 px-3 py-1.5 text-sm font-bold text-[#2b2a8a] sm:text-[15px] dark:text-indigo-300">
                         {header.faculty || 'Faculty of Science and Technology'}
                     </p>
-                    <p className="border-b border-foreground/30 px-3 py-1.5 text-[15px] font-bold text-[#2b2a8a] dark:text-indigo-300">
+                    <p className="border-b border-foreground/30 px-3 py-1.5 text-sm font-bold text-[#2b2a8a] sm:text-[15px] dark:text-indigo-300">
                         Major: {header.major || '—'}
                     </p>
-                    <div className="flex flex-1 flex-col items-end justify-center gap-0.5 px-3 py-2 text-[#2b2a8a] dark:text-indigo-300">
+                    <div className="flex flex-1 flex-col gap-0.5 px-3 py-2 text-[#2b2a8a] sm:items-end sm:text-right dark:text-indigo-300">
                         <p>Term Starts: {longDate(header.term_start)}</p>
                         <p>Term Ends: {longDate(header.term_end)}</p>
                         {header.makeup_from && (
@@ -105,33 +105,33 @@ export function AttendanceSheetHeader({ header }: { header: SheetHeader }) {
                 </div>
 
                 {/* Right: lecturer / subject / room / shift / batch / year / semester / time */}
-                <div className="grid grid-cols-6 text-[13px]">
+                <div className="grid grid-cols-2 text-[13px] sm:grid-cols-6">
                     <Cell
                         label="Lecturer"
                         value={header.lecturer}
-                        className="col-span-3 border-r border-b border-foreground/30"
+                        className="border-r border-b border-foreground/30 sm:col-span-3"
                     />
                     <Cell
                         label="Room"
                         value={header.room}
-                        className="col-span-3 justify-center border-b border-foreground/30"
+                        className="justify-end border-b border-foreground/30 sm:col-span-3 sm:justify-center"
                     />
                     <Cell
                         label="Subject"
                         value={header.subject}
-                        className="col-span-3 border-r border-b border-foreground/30"
+                        className="border-r border-b border-foreground/30 sm:col-span-3"
                     />
                     <Cell
                         label="Shift"
                         value={header.shift}
-                        className="col-span-3 justify-center border-b border-foreground/30"
+                        className="justify-end border-b border-foreground/30 sm:col-span-3 sm:justify-center"
                     />
                     <Cell
                         label="Class"
                         value={header.class_name}
-                        className="col-span-3 border-r border-foreground/30"
+                        className="col-span-2 border-b border-foreground/30 sm:col-span-3 sm:border-r sm:border-b-0"
                     />
-                    <div className="col-span-3 grid grid-cols-3">
+                    <div className="col-span-2 grid grid-cols-3 sm:col-span-3">
                         <Cell
                             label="Batch"
                             value={header.batch}
@@ -150,7 +150,7 @@ export function AttendanceSheetHeader({ header }: { header: SheetHeader }) {
                     <Cell
                         label="Time"
                         value={header.time}
-                        className="col-span-6 justify-center border-t border-foreground/30"
+                        className="col-span-2 justify-center border-t border-foreground/30 sm:col-span-6"
                     />
                 </div>
             </div>

@@ -152,6 +152,7 @@ export default function AttendanceSheet({
         type: 'holiday' | 'makeup';
         date: string;
     } | null>(null);
+    const [mobileSessionKey, setMobileSessionKey] = useState('');
     const openChanges = (
         p: { type: 'holiday' | 'makeup'; date: string } | null = null,
     ) => {
@@ -366,6 +367,20 @@ export default function AttendanceSheet({
         }
     }, [classId, courseId]);
 
+    // Mobile view: default to today's session (or the most recent past one).
+    useEffect(() => {
+        if (sessions.length === 0) return;
+        const fallback =
+            sessions.find((s) => s.date === today) ??
+            [...sessions].reverse().find((s) => s.date <= today) ??
+            sessions[0];
+        setMobileSessionKey((prev) =>
+            sessions.some((s) => s.key === prev) ? prev : fallback.key,
+        );
+    }, [sessions, today]);
+    const mobileSession =
+        sessions.find((s) => s.key === mobileSessionKey) ?? null;
+
     // Warn before leaving while saving.
     useEffect(() => {
         if (pending === 0) return;
@@ -541,7 +556,7 @@ export default function AttendanceSheet({
                         </p>
                     )}
                     {canEdit && students.length > 0 && (
-                        <p className="border-b bg-primary/5 px-4 py-2 text-xs text-muted-foreground">
+                        <p className="hidden border-b bg-primary/5 px-4 py-2 text-xs text-muted-foreground sm:block">
                             Each lesson has <b>S1</b> / <b>S2</b> (before /
                             after the break). Click a cell to cycle{' '}
                             <b>P → E → U → empty</b>, or select it and type{' '}
@@ -551,6 +566,12 @@ export default function AttendanceSheet({
                             as <b>P</b>. Click a <b>date</b> to mark a holiday
                             or add a make-up class. Every change saves
                             instantly.
+                        </p>
+                    )}
+                    {canEdit && students.length > 0 && (
+                        <p className="border-b bg-primary/5 px-4 py-2 text-xs text-muted-foreground sm:hidden">
+                            Pick a session below, then tap a student to cycle{' '}
+                            <b>P → E → U → empty</b>. Changes save instantly.
                         </p>
                     )}
 
@@ -563,10 +584,115 @@ export default function AttendanceSheet({
                                 : 'No students enrolled in this class.'}
                         </p>
                     ) : (
-                        <div
-                            ref={scrollRef}
-                            className="relative max-h-[70vh] overflow-auto"
-                        >
+                        <>
+                            {/* Mobile: pick one session, tap through students */}
+                            <div className="sm:hidden">
+                                <div className="border-b p-3">
+                                    <NativeSelect
+                                        value={mobileSessionKey}
+                                        onChange={(e) =>
+                                            setMobileSessionKey(
+                                                e.target.value,
+                                            )
+                                        }
+                                    >
+                                        {sessions.map((s) => (
+                                            <option key={s.key} value={s.key}>
+                                                Week {s.week} ·{' '}
+                                                {sheetDate(s.date)} · S
+                                                {s.session}
+                                                {s.holiday
+                                                    ? ' · Holiday'
+                                                    : s.makeup
+                                                      ? ' · Make-up'
+                                                      : s.future
+                                                        ? ' · Upcoming'
+                                                        : ''}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                </div>
+                                {mobileSession?.holiday && (
+                                    <p className="flex items-center gap-2 border-b bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-300">
+                                        <Info className="size-4" /> This
+                                        session is marked as a holiday.
+                                    </p>
+                                )}
+                                {mobileSession?.future && (
+                                    <p className="flex items-center gap-2 border-b bg-muted px-4 py-2 text-xs text-muted-foreground">
+                                        <Info className="size-4" /> This
+                                        session hasn't happened yet.
+                                    </p>
+                                )}
+                                <ul className="divide-y">
+                                    {students.map((st) => {
+                                        if (!mobileSession) return null;
+                                        const status =
+                                            marks[st.enrollment_id]?.[
+                                                mobileSession.key
+                                            ];
+                                        const t = totalsFor(
+                                            st.enrollment_id,
+                                        );
+                                        const disabled =
+                                            !canEdit ||
+                                            mobileSession.future ||
+                                            mobileSession.holiday;
+
+                                        return (
+                                            <li
+                                                key={st.enrollment_id}
+                                                className="flex items-center gap-3 px-4 py-3"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-sm font-semibold uppercase">
+                                                        {st.name}
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {st.student_code} · P
+                                                        {t.P} E{t.E} U{t.U} ·{' '}
+                                                        {t.score.toFixed(2)}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={disabled}
+                                                    onClick={() =>
+                                                        setCell(
+                                                            st.enrollment_id,
+                                                            mobileSession,
+                                                            NEXT[
+                                                                status ?? ''
+                                                            ],
+                                                        )
+                                                    }
+                                                    aria-label={`${st.name}: ${status ?? 'empty'}`}
+                                                    className={cn(
+                                                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border text-base font-bold transition-colors',
+                                                        !disabled &&
+                                                            'active:bg-primary/10',
+                                                        disabled &&
+                                                            'cursor-default opacity-60',
+                                                        status
+                                                            ? cellTone[status]
+                                                            : 'text-muted-foreground',
+                                                    )}
+                                                >
+                                                    {status
+                                                        ? CODE[status]
+                                                        : '–'}
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
+
+                            {/* Desktop / tablet: full weekly spreadsheet */}
+                            <div
+                                ref={scrollRef}
+                                className="relative hidden max-h-[70vh] overflow-auto sm:block"
+                            >
                             <table className="w-max border-separate border-spacing-0 text-xs">
                                 <thead className="sticky top-0 z-20">
                                     {/* Row 1: slanted lesson dates (click = holiday / make-up) */}
@@ -979,7 +1105,8 @@ export default function AttendanceSheet({
                                     })}
                                 </tbody>
                             </table>
-                        </div>
+                            </div>
+                        </>
                     )}
                 </Card>
             </div>
